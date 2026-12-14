@@ -69,6 +69,15 @@ complete = annotator.merge_annotations(verified.parsed)
 
 The annotator validates and binds the reusable protein frame once. Every method accepts one canonical `ParsedLevels` value and returns an immutable `FastaAnnotationResult` containing its replacement plus typed operation reports. `apb_fasta` neither opens result files nor receives raw AnnData or MuData objects.
 
+To calculate [peptide properties](https://anndata-omics-bridge.github.io/apb-fasta/workflow/#peptide-properties) without a FASTA file, use an APB2 result that contains a peptide level.
+
+```python
+from apb_fasta.api import add_peptide_properties
+
+enriched = add_peptide_properties(parsed)
+print(enriched.levels["peptide"].varm["peptide_properties"].head())
+```
+
 ## CLI
 
 Verify peptides only:
@@ -90,3 +99,7 @@ apb-fasta run input.h5mu human.fasta contaminants.fasta --output complete.h5mu
 ```
 
 Peptide verification adds feature-aligned `varm["fasta_validation"]` tables. Its coverage counts matched and unmatched targets apart from decoys, the rows apb2 marks `apb_Decoy`, which every checked level must carry. Protein-group annotation adds `varm["fasta"]` to every level declaring the `fasta_accessions` role, the protein level and peptide-derived levels alike, with a lossless member table and its directed relation to that level's axis.
+
+## Help and contributions
+
+Witold Wolski maintains APB FASTA. [Ask a usage question or report a bug](https://github.com/anndata-omics-bridge/apb-fasta/issues) on GitHub. [Contributing](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/CONTRIBUTING.md) covers development setup, local tests and pull requests. All participants follow the [code of conduct](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/CODE_OF_CONDUCT.md).

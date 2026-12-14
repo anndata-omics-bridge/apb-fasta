@@ -35,3 +35,7 @@ uv sync --group dev --group docs
 - [Result layout](results.md) — what the operations write into the result
 - [Command-line interface](cli.md) and [Python API](api.md)
 - [Architecture](architecture.md) — module boundaries and the import direction
+
+## Help and contributions
+
+Witold Wolski maintains APB FASTA. [Ask a usage question or report a bug](https://github.com/anndata-omics-bridge/apb-fasta/issues) on GitHub. [Contributing](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/CONTRIBUTING.md) covers development setup, local tests and pull requests. All participants follow the [code of conduct](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/CODE_OF_CONDUCT.md).

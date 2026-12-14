@@ -1,7 +1,7 @@
 VENV_BIN := .venv/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help sync format format-check lint architecture typecheck deps test docs build check clean
+.PHONY: help sync format format-check lint architecture typecheck deps test docs build check check-full clean
 
 help:  ## Show developer commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -41,6 +41,18 @@ build:  ## Build and validate source and wheel distributions
 
 check:  ## Run every merge-blocking quality gate
 	$(MAKE) format-check lint architecture typecheck deps test docs build
+
+check-full: check  ## Read a FASTA file using the installed wheel outside the checkout
+	@set -eu; \
+	wheel="$(CURDIR)/dist/apb_fasta-$$(uv version --short)-py3-none-any.whl"; \
+	tmp=$$(mktemp -d); \
+	trap 'rm -f "$$tmp/example.fasta"; rmdir "$$tmp"' EXIT; \
+	cd "$$tmp"; \
+	printf '%s\n' '>sp|P1|ONE_HUMAN Protein one OS=Homo sapiens OX=9606 PE=1 SV=1' MPEPTIDEK > example.fasta; \
+	uv run --isolated --no-project --python "$(CURDIR)/$(VENV_BIN)/python" --with "$$wheel" \
+		python -I -c "from pathlib import Path; from apb_fasta.api import FastaAnnotator; \
+			proteins = FastaAnnotator.read((Path('example.fasta'),)).proteins; \
+			assert proteins['sequence'].to_list() == ['MPEPTIDEK']"
 
 clean:  ## Remove generated build and quality artifacts
 	$(VENV_BIN)/python -c "import shutil; [shutil.rmtree(path, ignore_errors=True) for path in ('build', 'dist', 'public', '.pytest_cache', '.ruff_cache')]"

@@ -1,6 +1,6 @@
 # Verify peptides and annotate proteins
 
-Both operations need the same two inputs: an APB2 result and the FASTA files.
+Peptide verification and protein annotation use an APB2 result and the FASTA files. To calculate peptide properties from the result alone, skip to [Peptide properties](#peptide-properties).
 
 ## Load the inputs once
 
@@ -49,6 +49,25 @@ write_parsed_levels(complete.parsed, Path("complete.h5mu"))
 verified = annotator.verify_peptides(parsed)
 complete = annotator.merge_annotations(verified.parsed)
 ```
+
+## Peptide properties
+
+Start with an APB2 result containing a `peptide` level. This operation uses the stripped sequences in `ProForma_peptide` and needs no FASTA file.
+
+```python
+from pathlib import Path
+
+from apb2.api import read_parsed_levels, write_parsed_levels
+from apb_fasta.api import add_peptide_properties
+
+parsed = read_parsed_levels(Path("input.h5mu"))
+enriched = add_peptide_properties(parsed)
+properties = enriched.levels["peptide"].varm["peptide_properties"]
+print(properties.select("length", "c_terminal_residue").head())
+write_parsed_levels(enriched, Path("properties.h5mu"))
+```
+
+The table has one row per peptide in the original feature order. For example, `PEPTIDE` has length 7 and ends in `E`. See the [full list of properties](results.md#peptide-properties).
 
 ## Configuration
 
