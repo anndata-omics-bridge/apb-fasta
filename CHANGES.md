@@ -1,5 +1,9 @@
 # Changes
 
+## 2026-12-14
+
+- `annotate` and `apb-fasta run` take a result whose only level is `protein`: it has no peptides to verify, so it takes the protein-group merge alone, as apb-export's FASTA step does. They refused it with "result contains no peptide-derived level"
+
 ## 2026-12-09
 
 - The dependency is `apb2[duckdb]`: apb2 0.1.4 made DuckDB an extra, so a plain install could not write an annotated result as `.duckdb`

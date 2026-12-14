@@ -122,7 +122,13 @@ class FastaAnnotator:
         return FastaAnnotationResult(parsed=replacement, reports=reports)
 
     def annotate(self, parsed: ParsedLevels) -> FastaAnnotationResult:
-        """Verify peptides and then merge protein-group annotations in memory."""
+        """Verify peptides and then merge protein-group annotations in memory.
+
+        A result whose only level is ``protein`` has no peptides to verify and takes the merge
+        alone.
+        """
+        if set(parsed.levels) == {"protein"}:
+            return self.merge_annotations(parsed)
         verified = self.verify_peptides(parsed)
         annotated = self.merge_annotations(verified.parsed)
         return FastaAnnotationResult(

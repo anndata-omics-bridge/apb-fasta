@@ -280,6 +280,17 @@ def test_a_result_without_protein_level_is_annotated_on_its_peptide_level() -> N
     assert (coverage.member_count, coverage.matched_member_count) == (4, 3)
 
 
+def test_a_protein_only_result_takes_the_merge_without_peptide_verification() -> None:
+    protein_only = ParsedLevels(levels={"protein": _parsed().levels["protein"]}, uns={})
+    annotator = FastaAnnotator(_proteins())
+
+    result = annotator.annotate(protein_only)
+
+    assert result.reports == annotator.merge_annotations(protein_only).reports
+    assert result.reports.peptide_levels == {}
+    assert "fasta" in result.parsed.levels["protein"].varm
+
+
 def test_merge_annotations_needs_a_level_with_fasta_accessions() -> None:
     parsed = _parsed()
     without_role = ParsedLevels(

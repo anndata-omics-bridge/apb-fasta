@@ -43,7 +43,7 @@ complete = annotator.annotate(parsed)
 write_parsed_levels(complete.parsed, Path("complete.h5mu"))
 ```
 
-`annotate` chains the two operations in memory and returns both reports. Chaining them by hand is equivalent:
+`annotate` chains the two operations in memory and returns both reports. A result whose only level is `protein` has no peptides to verify and takes the merge alone. Chaining them by hand is equivalent:
 
 ```python
 verified = annotator.verify_peptides(parsed)

@@ -26,7 +26,7 @@ apb-fasta merge-annotations input.h5mu human.fasta contaminants.fasta --output a
 apb-fasta run input.h5mu human.fasta contaminants.fasta --output complete.h5mu
 ```
 
-Applies both operations in one in-memory pass and reports both coverage summaries.
+Applies both operations in one in-memory pass and reports both coverage summaries. A result whose only level is `protein` takes `merge-annotations` alone.
 
 ## Options
 
