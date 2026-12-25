@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "apb-fasta"
-version = "0.1.2"
+version = "0.1.3"
 description = "FASTA validation and protein annotation for APB2 results."
 readme = "README.md"
 requires-python = ">=3.13"
@@ -29,7 +29,7 @@ dependencies = [
     "loguru>=0.7,<1",
     "polars>=1.43,<2",
     "protein-fasta>=0.3,<0.4",
-    "prozor>=0.1,<0.2",
+    "prozor>=0.1.3,<0.2",
 ]
 
 [project.scripts]
