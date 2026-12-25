@@ -68,3 +68,11 @@ FASTA metadata schema 5 groups root sources and settings by operation. `fasta.pr
 ## Required protein-frame columns
 
 `protein_fasta` must supply `id`, `description`, `sequence`, `fasta_source_path`, `fasta_source_checksum`, `fasta_source_ordinal`, and `fasta_record_ordinal`. A null `id` or `sequence` is an error.
+
+## Protein inference
+
+Run `apb-fasta infer-proteins` after verification, or pass `--infer-proteins` to `run`. One fit uses all samples of the finest available evidence level in the order peptidoform ion, peptidoform, peptide. Distinct stripped peptide and matched FASTA ID pairs supply unweighted evidence to Prozor greedy parsimony with subsumption. Decoys, vendor contaminants and peptides matching any contaminant are excluded. This step estimates no FDR and does not change any vendor quantity.
+
+Each verified level gets `varm["fasta_inference"]`. The semicolon-joined sorted winners identify the group (`inferred_protein_assignment` and `inferred_winning_proteins`). The table also stores `inferred_subsumed_proteins`, `inferred_group_peptide_count`, `inferred_group_protein_count` and `inference_status`. Only assigned rows have group identities. Other statuses are decoy, contaminant, unmatched and absent_evidence.
+
+Collections include the keyed annotation table `fasta_inferred_protein_groups` and directed relation `fasta_inferred_protein_membership` from assigned features to groups. MuData stores that relation in root varp. Standalone H5AD stores only the feature table and metadata. The operation records its method, evidence level, counts and Prozor version in `fasta.provenance.protein_inference` alongside verification database checksums. Protein-only inputs to the combined command retain their FASTA annotations without inference.

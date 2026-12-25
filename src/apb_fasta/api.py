@@ -12,6 +12,7 @@ from apb2.api import ParsedLevels
 from protein_fasta.api import ProteinDatabase, ProteinFormat
 from prozor.api import resolve_backend
 
+from apb_fasta.calculation.inference import fit
 from apb_fasta.calculation.matching import match_peptide_levels
 from apb_fasta.calculation.peptide_properties import peptide_level_properties
 from apb_fasta.calculation.protein_groups import match_protein_groups
@@ -22,9 +23,11 @@ from apb_fasta.configuration import (
 )
 from apb_fasta.errors import FastaAnnotationError
 from apb_fasta.integration import (
+    apply_inference,
     apply_peptide_matches,
     apply_peptide_properties,
     apply_protein_group_matches,
+    inference_inputs,
     peptide_inputs,
     protein_frame_metadata,
     protein_group_inputs,
@@ -172,3 +175,15 @@ __all__ = [
     "FastaAnnotator",
     "add_peptide_properties",
 ]
+
+
+def infer_proteins(
+    parsed: ParsedLevels, *, include_relations: bool = True
+) -> FastaAnnotationResult:
+    """Infer groups once from verified peptides. Omit collection links for standalone H5AD."""
+    source, inputs = inference_inputs(parsed)
+    inference = fit(inputs[source])
+    annotated = apply_inference(
+        parsed, source, inputs, inference, version("prozor"), include_relations
+    )
+    return FastaAnnotationResult(annotated, FastaAnnotationReports({}, {}, inference.counts))

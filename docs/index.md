@@ -14,7 +14,14 @@ FASTA verification and protein annotation for [APB2](https://anndata-omics-bridg
 
 Each operation is independently callable and independently persistable. `FastaAnnotator.annotate()` applies the first two in memory without an intermediate file; the CLI retains the concise `run` command.
 
-Protein inference with Prozor is the planned fourth operation. It will remain explicit and opt-in.
+- infer protein groups from verified peptides using Prozor, preserving all vendor assignments.
+
+```bash
+apb-fasta infer-proteins verified.h5mu --output inferred.h5mu
+apb-fasta run input.h5mu proteins.fasta --infer-proteins --output annotated.h5mu
+```
+
+In Python, call `apb_fasta.api.infer_proteins(verified.parsed)`. Use `include_relations=False` for standalone H5AD. Inference uses stored matches and needs no second FASTA read.
 
 ## Install
 

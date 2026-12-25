@@ -62,3 +62,4 @@ class FastaAnnotationReports:
     peptide_levels: Mapping[str, PeptideCoverage]
     protein_groups: Mapping[str, ProteinGroupCoverage]
     """Member coverage of each level annotated by its ``fasta_accessions`` column."""
+    inference: Mapping[str, int] | None = None

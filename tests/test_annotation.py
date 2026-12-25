@@ -549,3 +549,113 @@ def _problem(count: int) -> str:
 
 def _summary_names(record: dict[str, JsonValue]) -> list[Any]:
     return [name for name, _, _ in _summary(record)]
+
+
+def _inference_fixture() -> ParsedLevels:
+    seq = ["PEPTIDE", "PEPTIDE", "STINK", "OTHER", "MISSING", "DECOY", "BAD", "WORSE"]
+    ion = _level(
+        "peptidoform_ion",
+        pl.DataFrame(
+            {
+                "ProForma_ion": [str(i) for i in range(len(seq))],
+                "ProForma_peptide": seq,
+                "apb_Decoy": [s == "DECOY" for s in seq],
+                "apb_Contaminant": [s == "BAD" for s in seq],
+                "Proteins": ["vendor"] * len(seq),
+            }
+        ),
+        ("ProForma_ion",),
+        {"protein_assignment": "Proteins"},
+    )
+    proteins = _proteins().with_columns(
+        sequence=pl.Series(["PEPTIDESTINKBADDECOY", "PEPTIDE", "WORSE"]),
+        is_contaminant=pl.Series([False, False, True]),
+        is_decoy=False,
+    )
+    return (
+        FastaAnnotator(proteins)
+        .verify_peptides(ParsedLevels(levels={"peptidoform_ion": ion}, uns={}))
+        .parsed
+    )
+
+
+@pytest.mark.parametrize("suffix", [".h5ad", ".h5mu", ".parquet", ".duckdb"])
+def test_inference_roundtrip(tmp_path: Path, suffix: str) -> None:
+    from apb_fasta.api import infer_proteins
+
+    source = _inference_fixture()
+    original = source.levels["peptidoform_ion"]
+    output = tmp_path / f"inferred{suffix}"
+    result = infer_proteins(source, include_relations=suffix != ".h5ad")
+    assert "fasta_inference" not in original.varm
+    write_parsed_levels(result.parsed, output)
+    restored = read_parsed_levels(output)
+    level = restored.levels["peptidoform_ion"]
+    assert level.var.frame["Proteins"].to_list() == ["vendor"] * 8
+    assert level.layers["Intensity"].cells.equals(original.layers["Intensity"].cells)
+    frame = level.varm["fasta_inference"]
+    assert frame["inference_status"].to_list() == ["assigned"] * 3 + ["unmatched"] * 2 + [
+        "decoy",
+        "contaminant",
+        "contaminant",
+    ]
+    assert frame["inferred_protein_assignment"].to_list() == ["sp|P1|ONE"] * 3 + [None] * 5
+    assert frame["inferred_subsumed_proteins"][0] == "sp|P2|TWO"
+    assert frame["inferred_group_peptide_count"][0] == 2
+    if suffix != ".h5ad":
+        assert restored.annotation_tables["fasta_inferred_protein_groups"].frame.height == 1
+        relation = restored.feature_relations["fasta_inferred_protein_membership"]
+        assert relation.coordinates["row"].to_list() == [0, 1, 2]
+    with pytest.raises(ValueError, match="already"):
+        infer_proteins(restored)
+
+
+def test_inference_cli(tmp_path: Path) -> None:
+    source = tmp_path / "verified.h5mu"
+    target = tmp_path / "inferred.h5mu"
+    write_parsed_levels(_inference_fixture(), source)
+    args = ["infer-proteins", str(source), "--output", str(target)]
+    assert app(args, result_action="return_value") == 0
+    assert app(args, result_action="return_value") == 1
+    assert "fasta_inference" in read_parsed_levels(target).levels["peptidoform_ion"].varm
+
+
+def test_inference_empty_and_invalid_evidence(tmp_path: Path) -> None:
+    from apb_fasta.api import infer_proteins
+
+    with pytest.raises(ValueError, match="verify-peptides"):
+        infer_proteins(_parsed())
+    with pytest.raises(ValueError, match="peptide-derived"):
+        infer_proteins(ParsedLevels(levels={"protein": _parsed().levels["protein"]}, uns={}))
+    source = _inference_fixture()
+    ion = source.levels["peptidoform_ion"]
+    validation = ion.varm["fasta_validation"]
+    ion.varm["fasta_validation"] = validation.with_columns(fasta_matching_protein_ids=pl.lit(""))
+    with pytest.raises(ValueError, match="without FASTA protein IDs"):
+        infer_proteins(source)
+    ion.varm["fasta_validation"] = validation.with_columns(fasta_matches_contaminant=True)
+    empty = infer_proteins(source)
+    assert empty.reports.inference and empty.reports.inference["inferred_groups"] == 0
+    assert (
+        empty.parsed.levels["peptidoform_ion"]
+        .varm["fasta_inference"]["inferred_protein_assignment"]
+        .null_count()
+        == 8
+    )
+    write_parsed_levels(empty.parsed, tmp_path / "empty.h5mu")
+    assert read_parsed_levels(tmp_path / "empty.h5mu").levels.keys() == source.levels.keys()
+
+
+def test_indistinguishable_and_order_independent() -> None:
+    from apb_fasta.api import infer_proteins
+
+    proteins = _proteins().head(2)
+    for frame in (proteins, proteins.reverse()):
+        verified = FastaAnnotator(frame).verify_peptides(_parsed())
+        result = infer_proteins(verified.parsed)
+        val = result.parsed.levels["peptide"].varm["fasta_inference"]
+        assert val["inferred_protein_assignment"][0] == "sp|P1|ONE;sp|P2|TWO"
+        assert val["inferred_group_peptide_count"][0] == 1
+        assert result.parsed.levels["protein"].var.frame.equals(
+            _parsed().levels["protein"].var.frame
+        )

@@ -49,7 +49,7 @@ check-full: check  ## Read a FASTA file using the installed wheel outside the ch
 	trap 'rm -f "$$tmp/example.fasta"; rmdir "$$tmp"' EXIT; \
 	cd "$$tmp"; \
 	printf '%s\n' '>sp|P1|ONE_HUMAN Protein one OS=Homo sapiens OX=9606 PE=1 SV=1' MPEPTIDEK > example.fasta; \
-	uv run --isolated --no-project --python "$(CURDIR)/$(VENV_BIN)/python" --with "$$wheel" \
+	uv run --isolated --no-project --python "$(CURDIR)/$(VENV_BIN)/python" --with "$$wheel" --with "$(CURDIR)/../prozor" \
 		python -I -c "from pathlib import Path; from apb_fasta.api import FastaAnnotator; \
 			proteins = FastaAnnotator.read((Path('example.fasta'),)).proteins; \
 			assert proteins['sequence'].to_list() == ['MPEPTIDEK']"

@@ -7,13 +7,20 @@ FASTA verification and protein annotation for APB2 results.
 
 **[Online documentation](https://anndata-omics-bridge.github.io/apb-fasta/)** or its [source index](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/index.md).
 
-The first release exposes three independent operations:
+APB FASTA exposes four operations:
 
 - verify that APB2's modification-stripped peptide sequences occur in the supplied FASTA database;
 - merge FASTA annotations for every reported protein-group member without collapsing the group to its leading accession;
 - add sequence-derived peptide properties to every peptide-derived level with `add_peptide_properties`, which needs no FASTA database and is available from Python only.
 
-Protein inference with Prozor is the planned fourth operation. It will remain explicit and opt-in.
+- infer protein groups from verified peptides using Prozor, preserving all vendor assignments.
+
+```bash
+apb-fasta infer-proteins verified.h5mu --output inferred.h5mu
+apb-fasta run input.h5mu proteins.fasta --infer-proteins --output annotated.h5mu
+```
+
+In Python, call `apb_fasta.api.infer_proteins(verified.parsed)`. Use `include_relations=False` for standalone H5AD. Inference uses stored matches and needs no second FASTA read.
 
 ## Installation
 

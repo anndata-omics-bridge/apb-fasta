@@ -11,6 +11,7 @@ from typing import cast
 import polars as pl
 from apb2.api import JsonValue, ParsedLevel, ParsedLevels
 
+from apb_fasta.calculation.inference import GROUP, STATUS, Inference, evidence, project
 from apb_fasta.calculation.matching import PeptideLevelInput
 from apb_fasta.calculation.protein_groups import ProteinGroupInput
 from apb_fasta.calculation.results import (
@@ -404,3 +405,111 @@ def _json_scalar(value: object) -> bool | int | float | str | None:
     if value is None or isinstance(value, bool | int | float | str):
         return value
     raise FastaAnnotationError(f"protein source provenance contains {type(value).__name__}")
+
+
+INFERENCE_OPERATION = "protein_inference"
+INFERENCE_NAME = "fasta_inference"
+GROUP_TABLE = "fasta_inferred_protein_groups"
+GROUP_LINKS = "fasta_inferred_protein_membership"
+
+
+def inference_inputs(parsed: ParsedLevels) -> tuple[str, dict[str, pl.DataFrame]]:
+    """Read the recorded verification and reject a second inference on the same result."""
+    _validate_operation_metadata(parsed, INFERENCE_OPERATION)
+    source = next(
+        (k for k in ("peptidoform_ion", "peptidoform", "peptide") if k in parsed.levels), None
+    )
+    if source is None:
+        raise FastaAnnotationError("Protein inference requires a peptide-derived level")
+    fasta = parsed.metadata.get("fasta")
+    provenance = fasta.get("provenance") if isinstance(fasta, dict) else None
+    if not isinstance(provenance, dict) or PEPTIDE_VERIFICATION_OPERATION not in provenance:
+        raise FastaAnnotationError("Run apb-fasta verify-peptides before protein inference")
+    inputs: dict[str, pl.DataFrame] = {}
+    for name, level in parsed.levels.items():
+        if INFERENCE_NAME in level.varm:
+            raise FastaAnnotationError(f"{name} already contains {INFERENCE_NAME}")
+        if name != source and FASTA_VALIDATION_NAME not in level.varm:
+            continue
+        if _PEPTIDE_COLUMN not in level.var.frame:
+            raise FastaAnnotationError(f"{name} lacks {_PEPTIDE_COLUMN}")
+        if FASTA_VALIDATION_NAME not in level.varm:
+            raise FastaAnnotationError(f"Run apb-fasta verify-peptides on {name}")
+        inputs[name] = evidence(level.var.frame, level.varm[FASTA_VALIDATION_NAME])
+    return source, inputs
+
+
+def apply_inference(
+    parsed: ParsedLevels,
+    source: str,
+    inputs: dict[str, pl.DataFrame],
+    inference: Inference,
+    prozor_version: str,
+    include_relations: bool,
+) -> ParsedLevels:
+    """Write the same canonical identities in feature tables and collection relations."""
+    result = deepcopy(parsed)
+    links: list[pl.DataFrame] = []
+    for name, frame in inputs.items():
+        level = result.levels[name]
+        aligned, coords = project(frame, inference)
+        level.varm[INFERENCE_NAME] = aligned
+        counts = {
+            key: int((aligned[STATUS] == key).sum())
+            for key in ("assigned", "decoy", "contaminant", "unmatched", "absent_evidence")
+        }
+        metrics = {**inference.counts, **counts}
+        level.metadata["fasta"] = _merged(
+            _level_record(level, name),
+            {
+                "result": {INFERENCE_OPERATION: cast(dict[str, JsonValue], metrics)},
+                "summary": [
+                    _count(
+                        "inference_" + key,
+                        key.replace("_", " ").capitalize(),
+                        value,
+                        unit="count",
+                        problem=key == "unassigned_eligible_peptides",
+                    )
+                    for key, value in metrics.items()
+                ],
+                "details": [{"slot": "varm", "name": INFERENCE_NAME}],
+            },
+        )
+        if include_relations:
+            links.append(
+                coords.select(
+                    pl.lit(name).alias("source"),
+                    "row",
+                    pl.lit(GROUP_TABLE).alias("target"),
+                    "column",
+                    pl.lit(1.0).alias("value"),
+                )
+            )
+    if include_relations:
+        result = result.with_annotation_table(
+            GROUP_TABLE,
+            inference.groups,
+            (GROUP,),
+            {"producer": "apb-fasta", "schema_version": "1"},
+        ).with_feature_relation(
+            GROUP_LINKS, pl.concat(links), {"producer": "apb-fasta", "semantic": "assigned_to"}
+        )
+    _record_operation_metadata(
+        result,
+        INFERENCE_OPERATION,
+        {
+            "algorithm": "prozor.greedy_parsimony",
+            "prozor_version": prozor_version,
+            "evidence_level": source,
+            "sequence": _PEPTIDE_COLUMN,
+            "subsume": True,
+            "verification": "fasta.provenance.peptide_verification",
+            "exclude": "apb_Decoy,apb_Contaminant,fasta_matches_contaminant",
+            "group_id": "sorted winning FASTA IDs joined by semicolon",
+            "varm": INFERENCE_NAME,
+            "counts": cast(dict[str, JsonValue], inference.counts),
+            **({"group_table": GROUP_TABLE, "relation": GROUP_LINKS} if include_relations else {}),
+        },
+    )
+    return result

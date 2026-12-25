@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.3
+
+- Infer protein groups from verified peptides with Prozor. Preserve vendor measurements and assignments. Read winning proteins, subsumed proteins and exclusions per feature.
+
 ## 2026-12-14
 
 - `annotate` and `apb-fasta run` take a result whose only level is `protein`: it has no peptides to verify, so it takes the protein-group merge alone, as apb-export's FASTA step does. They refused it with "result contains no peptide-derived level"
