@@ -186,6 +186,7 @@ def apply_protein_group_matches(
     matches: dict[str, ProteinGroupMatch],
     /,
     *,
+    include_relations: bool,
     protein_metadata: dict[str, JsonValue],
 ) -> tuple[ParsedLevels, FastaAnnotationReports]:
     """Attach each level's FASTA annotations to a deep replacement of the APB2 result."""
@@ -195,8 +196,10 @@ def apply_protein_group_matches(
         level = result.levels[name]
         level.varm[FASTA_SUMMARY_NAME] = match.summary.clone()
         level.metadata["fasta"] = _merged(
-            _level_record(level, name), _protein_record(name, match.coverage)
+            _level_record(level, name), _protein_record(name, match.coverage, include_relations)
         )
+        if not include_relations:
+            continue
         table = member_table_name(name)
         result = result.with_annotation_table(
             table,
@@ -354,7 +357,9 @@ def _peptide_record(coverage: PeptideCoverage) -> dict[str, JsonValue]:
     }
 
 
-def _protein_record(level: str, coverage: ProteinGroupCoverage) -> dict[str, JsonValue]:
+def _protein_record(
+    level: str, coverage: ProteinGroupCoverage, include_relations: bool
+) -> dict[str, JsonValue]:
     """An annotated level's FASTA record: member coverage, its summary and its tables."""
     return {
         "result": {PROTEIN_ANNOTATION_OPERATION: cast(dict[str, JsonValue], asdict(coverage))},
@@ -382,8 +387,14 @@ def _protein_record(level: str, coverage: ProteinGroupCoverage) -> dict[str, Jso
         ],
         "details": [
             {"slot": "varm", "name": FASTA_SUMMARY_NAME},
-            {"slot": "annotation_tables", "name": member_table_name(level)},
-            {"slot": "feature_relations", "name": member_relation_name(level)},
+            *(
+                [
+                    {"slot": "annotation_tables", "name": member_table_name(level)},
+                    {"slot": "feature_relations", "name": member_relation_name(level)},
+                ]
+                if include_relations
+                else []
+            ),
         ],
     }
 

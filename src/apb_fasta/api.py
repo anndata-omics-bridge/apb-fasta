@@ -100,12 +100,15 @@ class FastaAnnotator:
         )
         return FastaAnnotationResult(parsed=replacement, reports=reports)
 
-    def merge_annotations(self, parsed: ParsedLevels) -> FastaAnnotationResult:
+    def merge_annotations(
+        self, parsed: ParsedLevels, *, include_relations: bool = True
+    ) -> FastaAnnotationResult:
         """Merge FASTA annotations for every protein-group member each level reports.
 
         Every level whose features name FASTA accessions through apb2's ``fasta_accessions``
         role is annotated: the protein level and peptide-derived levels alike, so a result
-        without a protein level is annotated too.
+        without a protein level is annotated too. Set ``include_relations=False`` to keep only
+        aligned annotations for standalone H5AD.
 
         Raises:
             FastaAnnotationError: If no level declares the role, or a level already contains
@@ -120,20 +123,23 @@ class FastaAnnotator:
         replacement, reports = apply_protein_group_matches(
             parsed,
             matches,
+            include_relations=include_relations,
             protein_metadata=protein_frame_metadata(self._proteins),
         )
         return FastaAnnotationResult(parsed=replacement, reports=reports)
 
-    def annotate(self, parsed: ParsedLevels) -> FastaAnnotationResult:
+    def annotate(
+        self, parsed: ParsedLevels, *, include_relations: bool = True
+    ) -> FastaAnnotationResult:
         """Verify peptides and then merge protein-group annotations in memory.
 
         A result whose only level is ``protein`` has no peptides to verify and takes the merge
-        alone.
+        alone. Set ``include_relations=False`` for standalone H5AD.
         """
         if set(parsed.levels) == {"protein"}:
-            return self.merge_annotations(parsed)
+            return self.merge_annotations(parsed, include_relations=include_relations)
         verified = self.verify_peptides(parsed)
-        annotated = self.merge_annotations(verified.parsed)
+        annotated = self.merge_annotations(verified.parsed, include_relations=include_relations)
         return FastaAnnotationResult(
             parsed=annotated.parsed,
             reports=FastaAnnotationReports(

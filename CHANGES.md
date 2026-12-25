@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Write combined FASTA annotations and inferred groups to standalone H5AD as aligned feature tables.
 - Infer protein groups from verified peptides with Prozor. Preserve vendor measurements and assignments. Read winning proteins, subsumed proteins and exclusions per feature.
 
 ## 2026-12-14

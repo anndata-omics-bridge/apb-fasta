@@ -659,3 +659,21 @@ def test_indistinguishable_and_order_independent() -> None:
         assert result.parsed.levels["protein"].var.frame.equals(
             _parsed().levels["protein"].var.frame
         )
+
+
+def test_combined_inference_keeps_aligned_annotations_in_h5ad(tmp_path: Path) -> None:
+    source = tmp_path / "source.h5ad"
+    target = tmp_path / "result.h5ad"
+    fasta = tmp_path / "proteins.fasta"
+    fasta.write_text(">sp|P1|ONE Protein one OS=Human OX=9606 PE=1 SV=1\nMPEPTIDEK\n")
+    write_parsed_levels(
+        ParsedLevels(levels={"peptide": _parsed().levels["peptide"]}, uns={}), source
+    )
+    args = ["run", str(source), str(fasta), "--infer-proteins", "--output", str(target)]
+    assert app(args, result_action="return_value") == 0
+    restored = read_parsed_levels(target)
+    peptide = restored.levels["peptide"]
+    assert set(peptide.varm) == {"fasta", "fasta_validation", "fasta_inference"}
+    assert peptide.varm["fasta_inference"]["inferred_protein_assignment"][0] == "sp|P1|ONE"
+    assert not restored.annotation_tables and not restored.feature_relations
+    assert "feature_relations" not in str(peptide.metadata["fasta"])

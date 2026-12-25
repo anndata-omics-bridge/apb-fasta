@@ -64,7 +64,9 @@ def merge_annotations(
     try:
         _require_new_target(source, output)
         annotator = FastaAnnotator.read(fasta_paths, formats)
-        result = annotator.merge_annotations(read_parsed_levels(source))
+        result = annotator.merge_annotations(
+            read_parsed_levels(source), include_relations=output.suffix != ".h5ad"
+        )
         _write_result(result, output)
         _report_protein_annotations(result)
     except (OSError, ValueError) as error:
@@ -112,7 +114,9 @@ def run(
             formats,
             FastaAnnotationParameters(matcher_backend=backend),
         )
-        result = annotator.annotate(read_parsed_levels(source))
+        result = annotator.annotate(
+            read_parsed_levels(source), include_relations=output.suffix != ".h5ad"
+        )
         _report_peptide_verification(result)
         _report_protein_annotations(result)
         if infer_proteins:
